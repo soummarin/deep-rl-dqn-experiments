@@ -1,0 +1,54 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Testing & linters
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Intermediate training scratch outputs (checkpoints & extracted artifacts are preserved)
+runs_*/
+results_*.pkl
+models_ex3/
+*.tmp
+
+# LaTeX build artifacts (PDF & TEX sources are preserved)
+reports/*.aux
+reports/*.log
+reports/*.out
+reports/*.toc
+reports/*.fls
+reports/*.fdb_latexmk
+
+# Editors & credentials
+.idea/
+.vscode/
+*.swp
+*.swo
+.env
+.env.*
+*.pem
+*.key

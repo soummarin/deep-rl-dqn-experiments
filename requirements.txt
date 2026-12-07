@@ -1,0 +1,23 @@
+# Core scientific & Deep RL stack
+torch>=2.2.0
+numpy>=1.24.0
+pandas>=2.0.0
+matplotlib>=3.7.0
+tqdm>=4.65.0
+
+# Reinforcement Learning environments (Python 3.10 - 3.13 recommended for Box2D wheels)
+gymnasium>=1.0.0
+Box2D>=2.3.10
+pygame>=2.5.0
+ale-py>=0.10.0
+opencv-python>=4.8.0
+
+# Notebooks & validation
+jupyter>=1.0.0
+nbformat>=5.9.0
+pytest>=8.0.0
+
+# Optional video rendering dependencies (used in EX2_DDQN_Dueling_Pong.ipynb)
+# imageio>=2.34.0
+# imageio-ffmpeg>=0.4.9
+# pillow>=10.0.0
