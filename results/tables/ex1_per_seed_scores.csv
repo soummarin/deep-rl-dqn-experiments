@@ -1,0 +1,37 @@
+environment,variant,seed,train_score,greedy_mean,greedy_std,greedy_ep_min,greedy_ep_max,env_steps,grad_steps
+CartPole-v1,DQN hard (reference),0,306.6,271.6,41.4,179,343,52409,52346
+CartPole-v1,DQN hard (reference),1,278.1,500.0,0.0,500,500,49866,49803
+CartPole-v1,DQN hard (reference),2,226.4,155.8,20.4,130,197,46456,46393
+CartPole-v1,DQN soft,0,336.5,500.0,0.0,500,500,52725,52662
+CartPole-v1,DQN soft,1,373.4,500.0,0.0,500,500,57081,57018
+CartPole-v1,DQN soft,2,413.2,468.9,93.4,168,500,63710,63647
+CartPole-v1,No replay,0,229.1,340.3,40.2,284,440,43258,43195
+CartPole-v1,No replay,1,312.7,485.2,14.3,458,500,51189,51126
+CartPole-v1,No replay,2,304.8,357.8,59.9,256,485,60209,60146
+CartPole-v1,No target network,0,296.3,198.9,10.8,182,218,54341,54278
+CartPole-v1,No target network,1,334.3,235.0,14.4,209,259,56002,55939
+CartPole-v1,No target network,2,337.0,500.0,0.0,500,500,63621,63558
+LunarLander-v3,DQN hard (reference),0,231.9,234.5,41.8,128,294,458103,114510
+LunarLander-v3,DQN hard (reference),1,228.5,196.1,108.3,-118,284,425771,106427
+LunarLander-v3,DQN hard (reference),2,240.3,247.8,28.6,148,283,371879,92954
+LunarLander-v3,DQN soft,0,234.7,225.7,48.9,111,284,460636,115144
+LunarLander-v3,DQN soft,1,190.8,189.1,61.9,-9,268,487121,121765
+LunarLander-v3,DQN soft,2,247.6,184.2,99.3,-47,292,328657,82149
+LunarLander-v3,No replay,0,-63.4,-15.4,20.8,-61,16,451109,112762
+LunarLander-v3,No replay,1,-104.3,-68.0,29.5,-118,-9,415771,103927
+LunarLander-v3,No replay,2,-168.4,-107.3,19.6,-159,-74,338216,84539
+LunarLander-v3,No target network,0,252.7,203.8,56.4,30,283,378199,94534
+LunarLander-v3,No target network,1,233.1,183.9,125.2,-123,286,497461,124350
+LunarLander-v3,No target network,2,228.7,227.1,47.0,127,275,385304,96311
+ALE/Pong-v5,DQN hard (reference),0,-20.9,-21.0,0.0,-21,-21,300000,290001
+ALE/Pong-v5,DQN hard (reference),1,-13.1,-13.0,4.3,-16,-2,300000,290001
+ALE/Pong-v5,DQN hard (reference),2,-21.0,-21.0,0.0,-21,-21,300000,290001
+ALE/Pong-v5,DQN soft,0,-9.8,-2.0,9.4,-13,15,300000,290001
+ALE/Pong-v5,DQN soft,1,-5.9,1.4,2.9,-2,5,300000,290001
+ALE/Pong-v5,DQN soft,2,-10.8,-11.7,4.0,-17,-7,300000,290001
+ALE/Pong-v5,No replay,0,-21.0,-21.0,0.0,-21,-21,300000,290001
+ALE/Pong-v5,No replay,1,-20.9,-21.0,0.0,-21,-21,300000,290001
+ALE/Pong-v5,No replay,2,-21.0,-21.0,0.0,-21,-21,300000,290001
+ALE/Pong-v5,No target network,0,-11.2,-9.7,4.6,-16,-1,300000,290001
+ALE/Pong-v5,No target network,1,-20.9,-21.0,0.0,-21,-21,300000,290001
+ALE/Pong-v5,No target network,2,-12.6,-8.6,5.0,-14,-2,300000,290001
