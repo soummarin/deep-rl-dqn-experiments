@@ -1,0 +1,13 @@
+environment,agent,mean_q,mean_g_real,bias_mean,bias_min,bias_max,bias_at_s0_mean,exceeds_band_vs_dqn
+CartPole-v1,DQN,100.6,71.68,28.92,19.44,35.24,40.96,-
+CartPole-v1,Double DQN,128.5,68.73,59.77,36.37,79.49,61.87,no
+CartPole-v1,Dueling DQN,126.28,98.87,27.41,22.0,36.29,27.12,no
+CartPole-v1,Dueling Double DQN,89.14,76.62,12.52,7.67,15.89,17.64,yes
+LunarLander-v3,DQN,56.02,47.7,8.33,5.54,13.04,23.76,-
+LunarLander-v3,Double DQN,61.45,56.02,5.43,-4.76,10.71,7.31,no
+LunarLander-v3,Dueling DQN,60.25,48.68,11.57,-6.23,29.3,9.5,no
+LunarLander-v3,Dueling Double DQN,58.57,47.1,11.47,5.06,19.71,9.87,no
+ALE/Pong-v5,DQN,-0.58,-1.82,1.24,1.22,1.25,0.84,-
+ALE/Pong-v5,Double DQN,-1.01,-1.75,0.74,0.48,1.18,0.23,no
+ALE/Pong-v5,Dueling DQN,0.48,-0.72,1.2,0.68,1.48,1.18,no
+ALE/Pong-v5,Dueling Double DQN,-0.15,-0.85,0.71,0.45,0.93,0.56,yes
