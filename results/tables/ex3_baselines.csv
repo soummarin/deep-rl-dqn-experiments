@@ -1,0 +1,7 @@
+version,policy,return_mean,success_rate,length_mean,length_over_bfs
+v0,random,-0.859,0.36,26.68,9.601332
+v0,bfs,0.9592,1.0,5.08,1.0
+v1,random,-0.7432,0.42,25.92,6.63861
+v1,bfs,1.1332,1.0,5.08,1.0
+v2,random,-1.018,0.54,48.76,11.715968
+v2,bfs,0.9552,1.0,5.48,1.097968
