@@ -1,0 +1,328 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1.8cm, top=1.9cm, bottom=1.9cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{parskip}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\captionsetup[sub]{font=footnotesize,skip=2pt}
+
+\definecolor{accent}{RGB}{24,62,110}
+\definecolor{muted}{RGB}{90,98,110}
+
+\graphicspath{{../results/figures/}}
+
+\title{\vspace{-1.0cm}\textbf{\Large\color{accent} Deep Reinforcement Learning: DQN and Its Extensions}\\[4pt]
+{\normalsize\color{muted} A Comparative Study of Deep Q-Learning Algorithms and Custom Reinforcement Learning Environments}}
+\author{Soummar Inas\thanks{Original experimental suite conducted November 2026 within the 3ème Année SC IASD / AVDL Reinforcement Learning curriculum (ESI-SBA); refactored for reproducible research engineering.}}
+\date{November 3, 2026}
+
+\begin{document}
+\maketitle
+\vspace{-0.4cm}
+
+\begin{abstract}
+\noindent We present a controlled empirical investigation of Deep Q-Networks (DQN) and their core architectural and algorithmic extensions across three standard Gymnasium benchmarks (\texttt{CartPole-v1}, \texttt{LunarLander-v3}, and pixel-based \texttt{ALE/Pong-v5}) and a custom multi-variant grid-world environment (\texttt{TreasureGrid}). Across 99 reproducible training runs (seeds 0, 1, 2) evaluated under a strict across-seed min--max significance criterion, we systematically: (i) ablate experience replay, target networks, and hard vs.\ soft Polyak synchronization; (ii) benchmark Double DQN, Dueling DQN, and Dueling Double DQN alongside direct measurements of greedy value-estimation bias $\mathbb{E}[\max_a Q(s,a) - G_t]$; and (iii) analyze sparse, potential-shaped, and non-stationary grid-world formulations against random and Breadth-First Search (BFS) baselines. Experience replay proves indispensable for learning stability, target networks prevent catastrophic Q-value divergence, Dueling Double DQN yields the only statistically clear bias reduction on CartPole and Pong, and Double DQN eliminates shaped-reward policy collapse on \texttt{TreasureGrid-v1}.
+\end{abstract}
+
+\section{Introduction and Algorithmic Formulations}
+
+Value-based Deep Reinforcement Learning approximates the optimal action-value function $Q^*(s,a)$ of a discounted Markov Decision Process $(\mathcal{S}, \mathcal{A}, P, R, \gamma)$ using neural networks $Q(s,a;\theta)$. Because combining non-linear function approximation, bootstrapping, and off-policy updates violates the i.i.d.\ assumptions of stochastic gradient descent, stabilizing training requires targeted algorithmic mechanisms. Throughout all experiments ($\gamma = 0.99$), agents follow a linearly decaying $\varepsilon$-greedy behavioral policy:
+\begin{equation}
+\varepsilon_t = \varepsilon_{\text{start}} + \min\!\left(1, \frac{t}{\text{decay\_steps}}\right)(\varepsilon_{\text{end}} - \varepsilon_{\text{start}}),
+\end{equation}
+where $t$ counts environment steps, and only true task termination (\texttt{terminated} $=1$) zeroes out future bootstrapping (time-limit truncations bootstrap normally).
+
+\textbf{Standard DQN and Target Synchronization.} Given a minibatch of transitions $(s_i, a_i, r_i, s'_i, d_i)$ sampled from replay memory $\mathcal{D}$, standard DQN \cite{mnih2015} forms semi-gradient TD targets using a target network $\theta^-$:
+\begin{equation}
+y_i^{\text{DQN}} = r_i + \gamma(1 - d_i)\max_{a' \in \mathcal{A}} Q(s'_i, a'; \theta^-).
+\end{equation}
+We compare \emph{hard updates} ($\theta^- \leftarrow \theta$ every $C$ gradient steps) against \emph{soft Polyak updates} ($\theta^- \leftarrow \tau\theta + (1-\tau)\theta^-$ after every gradient step, $\tau=0.01$). Online parameters $\theta$ minimize Mean Squared Error on vector environments and Huber (Smooth L1) loss with gradient norm clipping ($\|\nabla_\theta\mathcal{L}\|_2 \le 10$) on \texttt{ALE/Pong-v5}.
+
+\textbf{Double DQN.} Taking $\max_{a'} Q(s',a';\theta^-)$ over noisy value estimates introduces positive maximization bias. Double DQN \cite{vanhasselt2016} decouples action selection from target evaluation:
+\begin{equation}
+a_i^* = \arg\max_{a' \in \mathcal{A}} Q(s'_i, a'; \theta), \qquad y_i^{\text{DDQN}} = r_i + \gamma(1 - d_i)\, Q(s'_i, a_i^*; \theta^-).
+\end{equation}
+
+\textbf{Dueling Architecture.} Dueling Q-networks \cite{wang2016} split a shared feature trunk into a scalar state-value stream $V(s;\theta)$ and an action-advantage stream $A(s,a;\theta)$, restoring identifiability via mean-advantage subtraction:
+\begin{equation}
+Q(s,a;\theta) = V(s;\theta) + A(s,a;\theta) - \frac{1}{|\mathcal{A}|}\sum_{a'\in\mathcal{A}} A(s,a';\theta).
+\end{equation}
+
+\section{Experimental Protocol and Benchmarks}
+
+All experiments enforce identical hyperparameters and seeds $\{0,1,2\}$ within each environment, varying only one factor at a time. We report \textbf{training scores} (mean return of the last 100 episodes for vector tasks, or last 20 games for Pong) and \textbf{greedy evaluation scores} ($\varepsilon=0$ over 20 held-out episodes using seeds $100{,}000+i$). Results are summarized as \texttt{mean [min, max]} across seeds. Following our experimental significance rule, a gap $|\bar{x}_{\text{var}} - \bar{x}_{\text{ref}}|$ is considered meaningful only if it exceeds the wider across-seed min--max range: $\max(\text{range}_{\text{var}}, \text{range}_{\text{ref}})$.
+
+\begin{table}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Setting} & \textbf{CartPole-v1} & \textbf{LunarLander-v3} & \textbf{ALE/Pong-v5} \\
+\midrule
+State / Actions & $\mathbb{R}^4$ / 2 discrete & $\mathbb{R}^8$ / 4 discrete & $\{0\dots 255\}^{4\times 84\times 84}$ \texttt{uint8} / 6 discrete \\
+Standard Network & MLP $4\to 64\to 64\to 2$ (4,610) & MLP $8\to 128\to 128\to 4$ (18,180) & Nature CNN $\to 512\to 6$ (1,687,206) \\
+Dueling Network & Shared $4\to 64$; $V,A$ (8,835) & Shared $8\to 128$; $V,A$ (34,821) & Shared 3-conv; $V,A$ (3,293,863) \\
+Adam \texttt{lr} / $\gamma$ & $5\times 10^{-4}$ / $0.99$ & $5\times 10^{-4}$ / $0.99$ & $10^{-4}$ / $0.99$ \\
+Buffer / Batch & 100,000 / 64 & 100,000 / 64 & 100,000 (\texttt{uint8}) / 32 \\
+\texttt{learn\_every} / Warm-up & 1 / 64 & 4 / 64 & 1 / 10,000 \\
+Hard update $C$ & 100 & 250 & 1,000 \\
+$\varepsilon$ schedule & $1.0 \to 0.05$ (10k steps) & $1.0 \to 0.05$ (25k steps) & $1.0 \to 0.01$ (300k steps) \\
+Loss / Grad clip & MSE / None & MSE / None & Huber / 10.0 \\
+Budget / Solved target & 300 episodes / $\ge 475$ & 800 episodes / $\ge 200$ & 300,000 steps / $\ge 18$ \\
+\bottomrule
+\end{tabular}}
+\caption{Hyperparameter and architectural configurations across the three standard Gymnasium benchmarks.}
+\label{tab:protocol}
+\end{table}
+
+\textbf{Pong Budget Disclosure.} Because 1M environment steps per run across 24 Pong runs was computationally prohibitive ($\approx 29$ min per 300k-step run on GPU), every Pong variant used a uniform reduced budget of $300{,}000$ environment steps with $\varepsilon$ decayed linearly over the same $300{,}000$ steps. Preprocessing matches Mnih et al.\ \cite{mnih2015} (\texttt{frameskip=1}, \texttt{AtariPreprocessing(frame\_skip=4, noop\_max=30, grayscale\_obs=True, screen\_size=84)}, 4-frame stack, no sticky actions, pre-allocated \texttt{uint8} buffer divided by 255 inside the network, and $\operatorname{sign}(r)$ reward clipping during optimization while logging true game returns in $[-21, +21]$). Because no agent reaches the solved score ($18$), Pong findings represent early-training learning comparisons.
+
+\section{Exercise 1: DQN Ablation Study (36 Runs)}
+
+Starting from the reference hard-update DQN agent, three ablation switches isolate one component at a time: (a)~\texttt{target\_update="soft"} ($\tau=0.01$), (b)~\texttt{use\_replay=False} (buffer capacity $B$, returning the $B$ most recent consecutive transitions in order while retaining the 10k-step warm-up on Pong), and (c)~\texttt{use\_target\_network=False} (computing targets from the online network). Table~\ref{tab:ex1} and Figures~\ref{fig:ex1_curves}--\ref{fig:ex1_q} summarize all 36 runs.
+
+\begin{table}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{CartPole-v1}} & \multicolumn{2}{c}{\textbf{LunarLander-v3}} & \multicolumn{2}{c}{\textbf{ALE/Pong-v5 (300k)}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+\textbf{Variant} & \textbf{Train} & \textbf{Greedy} & \textbf{Train} & \textbf{Greedy} & \textbf{Train} & \textbf{Greedy} \\
+\midrule
+DQN hard (ref.) & 270.4 [226.4, 306.6] & 309.2 [155.8, 500.0] & 233.6 [228.5, 240.3] & 226.1 [196.1, 247.8] & $-$18.3 [$-$21.0, $-$13.1] & $-$18.3 [$-$21.0, $-$13.0] \\
+DQN soft & \textbf{374.4 [336.5, 413.2]} & 489.6 [469.0, 500.0] & 224.3 [190.8, 247.6] & 199.7 [184.2, 225.7] & \textbf{$-$8.8 [$-$10.8, $-$5.9]} & \textbf{$-$4.1 [$-$11.7, 1.4]} \\
+No replay & 282.2 [229.1, 312.7] & 394.4 [340.3, 485.2] & \textbf{$-$112.0 [$-$168.4, $-$63.4]} & \textbf{$-$63.5 [$-$107.3, $-$15.4]} & $-$21.0 [$-$21.0, $-$20.9] & $-$21.0 [$-$21.0, $-$21.0] \\
+No target net. & 322.5 [296.3, 337.0] & 311.3 [199.0, 500.0] & 238.2 [228.7, 252.7] & 204.9 [183.9, 227.1] & $-$14.9 [$-$20.9, $-$11.2] & $-$13.1 [$-$21.0, $-$8.6] \\
+\bottomrule
+\end{tabular}}
+\caption{Exercise 1 ablation results (\texttt{mean [min, max]} across seeds 0, 1, 2). Bold denotes a difference from the reference exceeding the across-seed min--max band.}
+\label{tab:ex1}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.96\linewidth]{exercise_1/ex1_cartpole_learning_curves.png}\\[3pt]
+\includegraphics[width=0.96\linewidth]{exercise_1/ex1_lunarlander_learning_curves.png}\\[3pt]
+\includegraphics[width=0.96\linewidth]{exercise_1/ex1_pong_learning_curves.png}
+\caption{Exercise 1 learning curves (20-episode moving average, seed mean and min--max band). Top: \texttt{CartPole-v1}; middle: \texttt{LunarLander-v3}; bottom: \texttt{ALE/Pong-v5} (300k steps).}
+\label{fig:ex1_curves}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_1/ex1_cartpole_q_values.png}
+  \caption{CartPole-v1 ($1/(1-\gamma)=100$)}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_1/ex1_lunarlander_q_values.png}
+  \caption{LunarLander-v3}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_1/ex1_pong_q_values.png}
+  \caption{ALE/Pong-v5 (300k steps)}
+\end{subfigure}
+\caption{Exercise 1 predicted minibatch mean $Q(s,a;\theta)$ during training. Removing the target network causes severe Q-value divergence on CartPole-v1 ($\approx 750$ mean, peaking $>1{,}700$).}
+\label{fig:ex1_q}
+\end{figure}
+
+\textbf{Ablation Findings.}
+\begin{itemize}\setlength{\itemsep}{2pt}
+  \item \textbf{Experience replay is the primary stabilizer.} Without replay, \texttt{LunarLander-v3} completely fails to learn ($-112.0$ train, $-63.5$ greedy; bands entirely disjoint from the reference), and \texttt{ALE/Pong-v5} remains pinned at $-21.0$ across all seeds. On \texttt{CartPole-v1}, consecutive transitions violate the i.i.d.\ assumption, causing cyclic overfitting and wide variance bands.
+  \item \textbf{Target networks control value divergence.} Removing $\theta^-$ leaves short-horizon returns within the reference band, yet causes CartPole Q-estimates to explode past $750$ (vs.\ theoretical bound $100$) with MSE loss roughly two orders of magnitude larger than the reference. On LunarLander, mean Q also drifts above the reference ($\approx 68$ vs.\ $55$).
+  \item \textbf{Hard vs.\ soft updates.} Soft updates ($\tau=0.01$) improve training return beyond the seed band on CartPole ($374.4$ vs.\ $270.4$) and both training ($-8.8$) and greedy return ($-4.1$) on 300k Pong, while performing similarly on LunarLander ($199.7$ vs.\ $226.1$). Smooth target tracking appears beneficial in early training, though CartPole greedy ranges overlap ($[469,500]$ vs.\ $[156,500]$).
+  \item \textbf{Training vs.\ greedy returns.} Because training keeps $\varepsilon \ge 0.05$, greedy evaluation ($\varepsilon=0$) generally scores higher (e.g., CartPole soft $374.4 \to 489.6$). On LunarLander, occasional $-100$ crashes in 20 evaluation episodes pull greedy means slightly below late training ($226.1$ vs.\ $233.6$).
+\end{itemize}
+
+\section{Exercise 2: Double DQN, Dueling DQN, and Value Bias (36 Runs)}
+
+We extend the hard-update reference DQN (reusing the Exercise 1 reference runs under identical hyperparameters and seeds) with Double DQN, Dueling heads (MLP and Nature CNN), and their combination (Dueling Double DQN). Tables~\ref{tab:ex2}--\ref{tab:ex2_bias} and Figures~\ref{fig:ex2_curves}--\ref{fig:ex2_bias} summarize performance and overestimation bias.
+
+\begin{table}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+& \multicolumn{2}{c}{\textbf{CartPole-v1}} & \multicolumn{2}{c}{\textbf{LunarLander-v3}} & \multicolumn{2}{c}{\textbf{ALE/Pong-v5 (300k)}} \\
+\cmidrule(lr){2-3} \cmidrule(lr){4-5} \cmidrule(lr){6-7}
+\textbf{Agent} & \textbf{Train} & \textbf{Greedy} & \textbf{Train} & \textbf{Greedy} & \textbf{Train} & \textbf{Greedy} \\
+\midrule
+DQN & 270.4 [226.4, 306.6] & 309.2 [155.8, 500.0] & 233.6 [228.5, 240.3] & 226.1 [196.1, 247.8] & $-$18.3 [$-$21.0, $-$13.1] & $-$18.3 [$-$21.0, $-$13.0] \\
+Double DQN & 282.0 [222.3, 320.3] & 290.2 [171.3, 500.0] & 232.8 [221.2, 249.0] & 241.2 [232.3, 258.6] & $-$17.8 [$-$20.9, $-$11.6] & $-$16.3 [$-$21.0, $-$7.0] \\
+Dueling DQN & 295.1 [231.9, 344.9] & 500.0 [500.0, 500.0] & 213.0 [184.6, 239.9] & 232.3 [225.1, 244.7] & $-$10.6 [$-$21.0, $-$4.6] & $-$0.6 [$-$21.0, 12.4] \\
+Dueling Double & 315.2 [234.8, 355.5] & 369.5 [172.6, 500.0] & 237.2 [226.3, 253.0] & 225.6 [199.1, 242.1] & $-$14.0 [$-$21.0, $-$10.3] & $-$6.3 [$-$21.0, 1.4] \\
+\bottomrule
+\end{tabular}}
+\caption{Exercise 2 return summary (\texttt{mean [min, max]} across seeds 0, 1, 2). All differences fall within overlapping seed bands.}
+\label{tab:ex2}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_2/ex2_cartpole_all_agents_curves.png}
+  \caption{CartPole-v1 returns}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_2/ex2_lunarlander_all_agents_curves.png}
+  \caption{LunarLander-v3 returns}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_2/ex2_pong_all_agents_curves.png}
+  \caption{ALE/Pong-v5 returns (300k)}
+\end{subfigure}\\[4pt]
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_2/ex2_cartpole_q_values.png}
+  \caption{CartPole-v1 predicted Q}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_2/ex2_lunarlander_q_values.png}
+  \caption{LunarLander-v3 predicted Q}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_2/ex2_pong_q_values.png}
+  \caption{ALE/Pong-v5 predicted Q}
+\end{subfigure}
+\caption{Exercise 2 learning curves (top) and predicted Q-values during training (bottom) for all four agents.}
+\label{fig:ex2_curves}
+\end{figure}
+
+\textbf{Overestimation Bias Measurement.} Each saved policy plays 20 greedy episodes. For visited states $s_t$, we compute $\text{Bias} = \operatorname{mean}(\max_a Q(s_t,a;\theta) - G_t)$, where $G_t$ is the actual discounted return-to-go ($\gamma=0.99$). To ensure truncation accuracy on \texttt{CartPole-v1} and \texttt{LunarLander-v3}, truncated trajectories retain only steps with $\ge 400$ remaining steps ($\gamma^{400} \approx 0.018$). On Pong, $G_t$ is computed using clipped rewards $\operatorname{sign}(r)$ to match the target scale learned by the network.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Agent} & \textbf{CartPole-v1} & \textbf{LunarLander-v3} & \textbf{ALE/Pong-v5 (clipped)} \\
+\midrule
+DQN & $+$28.92 [19.44, 35.24] & $+$8.33 [5.54, 13.04] & $+$1.24 [1.22, 1.25] \\
+Double DQN & $+$59.77 [36.37, 79.49] & $+$5.43 [$-$4.76, 10.71] & $+$0.74 [0.48, 1.18] \\
+Dueling DQN & $+$27.41 [22.00, 36.29] & $+$11.57 [$-$6.23, 29.30] & $+$1.20 [0.68, 1.48] \\
+Dueling Double DQN & \textbf{$+$12.52 [7.67, 15.89]} & $+$11.47 [5.06, 19.71] & \textbf{$+$0.71 [0.45, 0.93]} \\
+\bottomrule
+\end{tabular}
+\caption{Exercise 2 empirical overestimation bias $\operatorname{mean}(Q - G_t)$ over 20 greedy episodes (\texttt{mean [min, max]} across 3 seeds). Bold marks differences vs.\ DQN exceeding the seed band.}
+\label{tab:ex2_bias}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_2/ex2_cartpole_bias.png}
+  \caption{CartPole-v1 bias}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_2/ex2_lunarlander_bias.png}
+  \caption{LunarLander-v3 bias}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.325\linewidth}
+  \includegraphics[width=\linewidth]{exercise_2/ex2_pong_bias.png}
+  \caption{ALE/Pong-v5 bias}
+\end{subfigure}
+\caption{Per-seed overestimation bias (dots) and across-seed mean (white diamond) across all three environments.}
+\label{fig:ex2_bias}
+\end{figure}
+
+\textbf{Extension Findings.} Dueling DQN posts the strongest nominal returns---achieving $500.0$ across all three CartPole seeds and producing the best Pong model (seed 2 greedy $+12.3/12.4$, winning $21\text{--}6$ against the Atari opponent vs.\ $1\text{--}21$ for a random agent)---yet seed variance keeps return differences inside overlapping bands (and Pong seed 0 stalls at $-21$ for every agent). Moreover, the dueling architecture nearly doubles head parameters ($4{,}610 \to 8{,}835$ on CartPole; $1.69\text{M} \to 3.29\text{M}$ on Pong), partially confounding architecture with capacity. Double DQN alone reduces bias slightly on LunarLander ($5.43$) and Pong ($0.74$) but exhibits higher bias on CartPole ($+59.77$). Combining both mechanisms in Dueling Double DQN yields the only statistically clear bias reduction on CartPole ($+12.52$) and Pong ($+0.71$), demonstrating that lower value bias does not automatically yield higher returns.
+
+\section{Exercise 3: TreasureGrid Custom Environment (27 Runs)}
+
+We developed \texttt{TreasureGrid} (\texttt{src/environments/treasure\_grid.py}), a Gymnasium-compliant $N\times N$ ($N=6$) grid-world with interior walls, 2 traps, 1 treasure, and 4 actions (wall bumps keep the agent in place). Episodes terminate on treasure ($+1$) or trap ($-1$), or truncate at $4N^2 = 144$ steps. Hyperparameters mirror the CartPole column of Table~\ref{tab:protocol} (\texttt{hidden\_dim=64}, \texttt{lr=5e-4}, $\gamma=0.99$, buffer $10^5$, batch 64, $C=100$) with $\varepsilon: 1.0 \to 0.05$ over $15{,}000$ steps for $600$ episodes.
+
+\begin{table}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}lllll@{}}
+\toprule
+\textbf{Version} & \textbf{Observation Space} & \textbf{Reward Structure} & \textbf{Dynamics} & \textbf{50-Ep Baselines (Random / BFS)} \\
+\midrule
+\texttt{v0} (ref.) & 8 normalized coords $/(N-1)$ & $+1 / -1 / -0.01$ ($-0.05$ bump) & Fixed treasure \& traps; rand. start & Succ: $0.36$ / $1.00$; Len: $26.7$ / $5.1$ \\
+\texttt{v1} (shaped) & Same 8-D coords & $+0.05\,\Delta\text{Manhattan} - 0.01$ ($-0.05$ bump) & Same fixed layout as \texttt{v0} & Succ: $0.42$ / $1.00$; Len: $25.9$ / $5.1$ \\
+\texttt{v2} (dynamic) & Flat $4\times N\times N = 144$-D tensor & Same sparse reward as \texttt{v0} & Random map; traps step randomly & Succ: $0.54$ / $1.00$; Len: $48.8$ / $5.5$ \\
+\bottomrule
+\end{tabular}}
+\caption{\texttt{TreasureGrid} variants and 50-episode baseline metrics (seed $1234+i$; agent greedy evaluation over seeds $100{,}000+i$ has mean initial BFS length $4.65$).}
+\label{tab:ex3_spec}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[b]{0.64\linewidth}
+  \includegraphics[width=\linewidth]{exercise_3/ex3_curves_v0.png}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.34\linewidth}
+  \includegraphics[width=\linewidth]{exercise_3/ex3_qvalues_v0.png}
+\end{subfigure}\\[3pt]
+\begin{subfigure}[b]{0.64\linewidth}
+  \includegraphics[width=\linewidth]{exercise_3/ex3_curves_v1.png}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.34\linewidth}
+  \includegraphics[width=\linewidth]{exercise_3/ex3_qvalues_v1.png}
+\end{subfigure}\\[3pt]
+\begin{subfigure}[b]{0.64\linewidth}
+  \includegraphics[width=\linewidth]{exercise_3/ex3_curves_v2.png}
+  \caption{Return and success rate (20-ep MA)}
+\end{subfigure}\hfill
+\begin{subfigure}[b]{0.34\linewidth}
+  \includegraphics[width=\linewidth]{exercise_3/ex3_qvalues_v2.png}
+  \caption{Mean predicted $Q(s,a)$ per episode}
+\end{subfigure}
+\caption{Exercise 3 training return, success rate, and predicted Q-values across \texttt{TreasureGrid} versions \texttt{v0} (top), \texttt{v1} (middle), and \texttt{v2} (bottom).}
+\label{fig:ex3}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{@{}llccccc@{}}
+\toprule
+\textbf{Ver.} & \textbf{Agent} & \textbf{Train (last 100)} & \textbf{Greedy Return} & \textbf{Success Rate} & \textbf{Mean Length} & \textbf{Len / BFS} \\
+\midrule
+\texttt{v0} & DQN & 0.083 [$-$0.723, 0.888] & 0.803 [0.721, 0.958] & 0.933 [0.900, 1.000] & 13.983 [5.150, 18.750] & 3.007 [1.108, 4.032] \\
+\texttt{v0} & Double DQN & 0.905 [0.857, 0.939] & 0.956 [0.952, 0.963] & \textbf{1.000 [1.000, 1.000]} & 5.383 [4.650, 5.750] & 1.158 [1.000, 1.237] \\
+\texttt{v0} & Dueling DQN & 0.932 [0.926, 0.940] & 0.924 [0.846, 0.963] & 0.983 [0.950, 1.000] & 6.883 [4.650, 11.350] & 1.480 [1.000, 2.441] \\
+\midrule
+\texttt{v1} & DQN & $-$1.368 [$-$1.583, $-$1.111] & $-$1.360 [$-$1.400, $-$1.340] & 0.000 [0.000, 0.000] & 144.000 [144.0, 144.0] & 30.968 [30.97, 30.97] \\
+\texttt{v1} & Double DQN & 1.121 [1.114, 1.131] & 1.135 [1.132, 1.136] & \textbf{1.000 [1.000, 1.000]} & 4.783 [4.650, 5.050] & \textbf{1.029 [1.000, 1.086]} \\
+\texttt{v1} & Dueling DQN & 0.825 [0.264, 1.124] & 0.957 [0.741, 1.136] & 0.933 [0.850, 1.000] & 14.117 [4.650, 25.250] & 3.036 [1.000, 5.430] \\
+\midrule
+\texttt{v2} & DQN & $-$0.386 [$-$0.462, $-$0.315] & $-$0.152 [$-$0.504, 0.373] & 0.633 [0.500, 0.850] & 40.617 [24.650, 57.150] & 8.735 [5.301, 12.290] \\
+\texttt{v2} & Double DQN & $-$0.135 [$-$0.200, $-$0.064] & 0.112 [0.026, 0.179] & 0.683 [0.650, 0.700] & 27.250 [24.400, 31.800] & 5.860 [5.247, 6.839] \\
+\texttt{v2} & Dueling DQN & $-$0.380 [$-$0.576, $-$0.263] & $-$0.304 [$-$0.887, 0.263] & 0.650 [0.600, 0.750] & 33.017 [13.700, 44.650] & 7.100 [2.946, 9.602] \\
+\bottomrule
+\end{tabular}}
+\caption{Exercise 3 greedy evaluation across 20 unseen episodes (\texttt{mean [min, max]} over seeds 0, 1, 2).}
+\label{tab:ex3_eval}
+\end{table}
+
+\textbf{Custom Environment Analysis.} On sparse fixed \texttt{v0}, all agents solve the task reliably, with Double DQN attaining $1.000$ success at $1.16\times$ BFS length. On shaped \texttt{v1}, dense intermediate rewards inflate vanilla DQN's Q-estimates above $10$ mid-training (Figure~\ref{fig:ex3}b), causing total policy collapse ($0.000$ success across all three seeds, hitting the 144-step truncation). Double DQN eliminates this overestimation and solves \texttt{v1} near-optimally ($1.000$ success, $1.03\times$ BFS). Under random maps and moving traps (\texttt{v2}), all agents substantially beat the $0.54$ random baseline ($0.633\text{--}0.683$ success) and Double DQN again leads in return ($+0.112$) and path length ($27.25$ steps), though overlapping seed bands reflect non-stationarity.
+
+\section{Conclusion, Limitations, and Reproducibility}
+
+\textbf{Conclusions.} Across 99 controlled experiments, experience replay is the single most decisive component for DQN stability, while target networks prevent Q-value divergence. On classic benchmarks, Dueling DQN achieves the strongest nominal returns and Dueling Double DQN yields the lowest overestimation bias, though 3-seed variance precludes definitive return rankings. On \texttt{TreasureGrid}, Double DQN consistently dominates and resolves shaped-reward collapse completely.
+
+\textbf{Limitations and Reproducibility.} Key limitations include: (1) small sample size (3 seeds), (2) a reduced 300k-step Pong budget due to GPU compute constraints, (3) $2\times$ parameter inflation in dueling heads, and (4) missing local Pong \texttt{.pth} weight files from the Kaggle workspace snapshot (25 CartPole, LunarLander, and TreasureGrid checkpoints remain preserved locally under \texttt{models/checkpoints/}). All training seeds ($0,1,2$), evaluation seeds ($100{,}000+i$), configurations, extracted tables, and modular PyTorch implementations are documented in the accompanying repository.
+
+\begin{thebibliography}{4}
+\bibitem{mnih2015} V.~Mnih et al., ``Human-level control through deep reinforcement learning,'' \emph{Nature}, vol.~518, no.~7540, pp.~529--533, 2015.
+\bibitem{vanhasselt2016} H.~van~Hasselt, A.~Guez, and D.~Silver, ``Deep reinforcement learning with double Q-learning,'' in \emph{Proc.\ AAAI}, 2016.
+\bibitem{wang2016} Z.~Wang, T.~Schaul, M.~Hessel, H.~Hasselt, M.~Lanctot, and N.~Freitas, ``Dueling network architectures for deep reinforcement learning,'' in \emph{Proc.\ ICML}, 2016.
+\bibitem{towers2024} M.~Towers et al., ``Gymnasium: A standard interface for reinforcement learning environments,'' 2024.
+\end{thebibliography}
+
+\end{document}
