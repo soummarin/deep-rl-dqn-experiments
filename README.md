@@ -2,6 +2,12 @@
 
 **A Comparative Study of Deep Q-Learning Algorithms and Custom Reinforcement Learning Environments.**
 
+## Demo
+
+![Pong played by a random agent and by the trained Dueling DQN agent](docs/demo/demo.gif)
+
+Pong, random agent on the left and trained Dueling DQN (seed 2) on the right. The random agent loses 1-21, the trained agent wins 21-6. The middle of the game plays 8 times faster; the full video is in [results/videos](results/videos/).
+
 ---
 
 ## Table of Contents
